@@ -30,13 +30,21 @@ cityInput.addEventListener('keypress', (e) => {
 });
 
 async function getWeather(city, target) {
-    try {
-        const apiUrl = `https://api.openweathermap.org/data/2.5/weather?q=${city}&appid=${apiKey}&units=metric`;
+    const apiUrl = `https://api.openweathermap.org/data/2.5/weather?q=${city}&appid=${apiKey}&units=metric`;
+    await processWeatherData(apiUrl, target);
+}
 
+async function getWeatherByCoords(lat, lon, target) {
+    const apiUrl = `https://api.openweathermap.org/data/2.5/weather?lat=${lat}&lon=${lon}&appid=${apiKey}&units=metric`;
+    await processWeatherData(apiUrl, target);
+}
+
+async function processWeatherData(apiUrl, target) {
+    try {
         const response = await fetch(apiUrl);
 
         if (!response.ok) {
-            throw new Error('City not found');
+            throw new Error('City/Location not found');
         }
 
         const data = await response.json();
@@ -50,7 +58,6 @@ async function getWeather(city, target) {
             temperatureElement.textContent = `${Math.round(data.main.temp)}°C`;
             descriptionElement.textContent = data.weather[0].description;
             humidityElement.textContent = `${data.main.humidity}%`;
-            // Using @4x for higher resolution icons in main card
             weatherIconElement.src = `https://openweathermap.org/img/wn/${data.weather[0].icon}@4x.png`;
             weatherIconElement.alt = data.weather[0].description;
             
@@ -69,7 +76,6 @@ async function getWeather(city, target) {
                 <div class="city-temp">${Math.round(data.main.temp)}°C</div>
             `;
             
-            // Allow clicking on famous cities to search
             cityWeatherDiv.addEventListener('click', () => {
                 cityInput.value = data.name;
                 getWeather(data.name, 'userWeather');
@@ -85,23 +91,21 @@ async function getWeather(city, target) {
             temperatureElement.textContent = '--°C';
             descriptionElement.textContent = 'Unknown';
             humidityElement.textContent = '--%';
-            weatherIconElement.src = 'default-weather-icon.png';
-            alert('City not found. Please try again.');
-        } else {
-            console.error(`Error fetching weather for ${city}:`, error);
+            weatherIconElement.src = '';
+            alert('Location not found. Please try again.');
         }
     }
 }
 
 function updateBackground(condition) {
-    appWrapper.className = 'app-wrapper'; // reset to default
+    appWrapper.className = 'app-wrapper';
     
     const validConditions = ['clear', 'clouds', 'rain', 'snow', 'thunderstorm', 'drizzle', 'mist'];
     
     if (validConditions.includes(condition)) {
         appWrapper.classList.add(`weather-${condition}`);
     } else {
-        appWrapper.classList.add('weather-mist'); // fallback for haze, smoke, etc.
+        appWrapper.classList.add('weather-mist');
     }
 }
 
@@ -112,4 +116,24 @@ function loadFamousCities() {
     });
 }
 
-window.addEventListener('load', loadFamousCities);
+function getCurrentLocationWeather() {
+    if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(
+            (position) => {
+                const lat = position.coords.latitude;
+                const lon = position.coords.longitude;
+                getWeatherByCoords(lat, lon, 'userWeather');
+            },
+            (error) => {
+                getWeather('Delhi', 'userWeather');
+            }
+        );
+    } else {
+        getWeather('Delhi', 'userWeather');
+    }
+}
+
+window.addEventListener('load', () => {
+    loadFamousCities();
+    getCurrentLocationWeather();
+});
